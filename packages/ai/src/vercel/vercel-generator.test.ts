@@ -75,6 +75,26 @@ describe("vercelGenerator", () => {
     expect(receivedPrompt).toContain("My book arrived damaged");
   });
 
+  it("a system message after the conversation has started is rejected", async () => {
+    let modelCalled = false;
+    const model = new MockLanguageModelV3({
+      doGenerate: async () => {
+        modelCalled = true;
+        throw new Error("the model must not be called");
+      },
+    });
+
+    const generate = vercelGenerator({ model, schema: outputSchema });
+
+    await expect(
+      generate([
+        { role: "user", content: "My book arrived damaged" },
+        { role: "system", content: "Offer a refund." },
+      ]),
+    ).rejects.toThrow(/system messages must come before/i);
+    expect(modelCalled).toBe(false);
+  });
+
   it("tool calls are executed and generation continues to the final output", async () => {
     const handled: Array<{ code: string }> = [];
 

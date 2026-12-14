@@ -50,7 +50,7 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "ai": "^6.0.0",
+    "ai": "^7.0.0",
     "zod": "^4.6.6"
   },
   "engines": {

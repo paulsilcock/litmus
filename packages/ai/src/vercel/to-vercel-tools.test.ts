@@ -43,7 +43,7 @@ describe("toVercelTools", () => {
     if (execute) {
       const result = await execute(
         { id: "acc_123" },
-        { toolCallId: "call_1", messages: [] },
+        { toolCallId: "call_1", messages: [], context: {} },
       );
       expect(result).toEqual({ balance: 100 });
     }
@@ -63,7 +63,7 @@ describe("toVercelTools", () => {
     if (execute) {
       const result = await execute(
         { id: "acc_123" },
-        { toolCallId: "call_1", messages: [] },
+        { toolCallId: "call_1", messages: [], context: {} },
       );
       expect(result).toEqual({ balance: 100 });
     }

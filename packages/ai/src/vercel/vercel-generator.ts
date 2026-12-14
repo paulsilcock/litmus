@@ -5,6 +5,7 @@ import {
   type ModelMessage,
   Output,
   stepCountIs,
+  type SystemModelMessage,
 } from "ai";
 import type { ZodType } from "zod";
 
@@ -42,7 +43,7 @@ export function vercelGenerator<TOutput>(opts: {
       model: opts.model,
       ...(typeof prompt === "string"
         ? { prompt }
-        : { messages: toModelMessages(prompt) }),
+        : toInstructionsAndMessages(prompt)),
       output: Output.object({ schema: opts.schema }),
       tools: tools ? toVercelTools(tools) : undefined,
       stopWhen: tools ? stepCountIs(opts.maxSteps ?? 5) : undefined,
@@ -52,17 +53,30 @@ export function vercelGenerator<TOutput>(opts: {
   };
 }
 
-function toModelMessages(messages: readonly Message[]): ModelMessage[] {
-  return messages.map((message): ModelMessage => {
-    // The arms are identical, but ModelMessage is a discriminated union —
-    // `{ role: message.role, ... }` doesn't distribute without narrowing.
+function toInstructionsAndMessages(messages: readonly Message[]): {
+  instructions: SystemModelMessage[];
+  messages: ModelMessage[];
+} {
+  const instructions: SystemModelMessage[] = [];
+  const conversation: ModelMessage[] = [];
+  for (const message of messages) {
+    // ModelMessage is a discriminated union, so each role needs its own arm.
     switch (message.role) {
       case "system":
-        return { role: "system", content: message.content };
+        if (conversation.length > 0) {
+          throw new Error(
+            "System messages must come before the conversation: the AI SDK takes them as instructions, not as turns.",
+          );
+        }
+        instructions.push({ role: "system", content: message.content });
+        break;
       case "user":
-        return { role: "user", content: message.content };
+        conversation.push({ role: "user", content: message.content });
+        break;
       case "assistant":
-        return { role: "assistant", content: message.content };
+        conversation.push({ role: "assistant", content: message.content });
+        break;
     }
-  });
+  }
+  return { instructions, messages: conversation };
 }
