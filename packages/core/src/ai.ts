@@ -98,7 +98,7 @@ export interface Tool<TInput = unknown> {
  * inherit any one framework's richer message type.
  */
 export interface Message {
-  role: "system" | "user" | "assistant";
+  role: "user" | "assistant";
   content: string;
 }
 
@@ -108,8 +108,13 @@ export interface Audio {
   sampleRate: number;
 }
 
-/** A fully-resolved prompt: either flat text or role-tagged messages. */
-export type Prompt = string | readonly Message[];
+/**
+ * A fully-resolved prompt: either flat text, or a conversation of
+ * role-tagged messages with optional instructions that steer the model.
+ */
+export type Prompt =
+  | string
+  | { instructions?: string; messages: readonly Message[] };
 
 /**
  * Generates a typed output from a fully-resolved prompt, optionally

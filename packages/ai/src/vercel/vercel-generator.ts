@@ -5,7 +5,6 @@ import {
   type ModelMessage,
   Output,
   stepCountIs,
-  type SystemModelMessage,
 } from "ai";
 import type { ZodType } from "zod";
 
@@ -43,7 +42,10 @@ export function vercelGenerator<TOutput>(opts: {
       model: opts.model,
       ...(typeof prompt === "string"
         ? { prompt }
-        : toInstructionsAndMessages(prompt)),
+        : {
+            instructions: prompt.instructions,
+            messages: prompt.messages.map(toModelMessage),
+          }),
       output: Output.object({ schema: opts.schema }),
       tools: tools ? toVercelTools(tools) : undefined,
       stopWhen: tools ? stepCountIs(opts.maxSteps ?? 5) : undefined,
@@ -53,30 +55,13 @@ export function vercelGenerator<TOutput>(opts: {
   };
 }
 
-function toInstructionsAndMessages(messages: readonly Message[]): {
-  instructions: SystemModelMessage[];
-  messages: ModelMessage[];
-} {
-  const instructions: SystemModelMessage[] = [];
-  const conversation: ModelMessage[] = [];
-  for (const message of messages) {
-    // ModelMessage is a discriminated union, so each role needs its own arm.
-    switch (message.role) {
-      case "system":
-        if (conversation.length > 0) {
-          throw new Error(
-            "System messages must come before the conversation: the AI SDK takes them as instructions, not as turns.",
-          );
-        }
-        instructions.push({ role: "system", content: message.content });
-        break;
-      case "user":
-        conversation.push({ role: "user", content: message.content });
-        break;
-      case "assistant":
-        conversation.push({ role: "assistant", content: message.content });
-        break;
-    }
+function toModelMessage(message: Message): ModelMessage {
+  // The arms are identical, but ModelMessage is a discriminated union —
+  // `{ role: message.role, ... }` doesn't distribute without narrowing.
+  switch (message.role) {
+    case "user":
+      return { role: "user", content: message.content };
+    case "assistant":
+      return { role: "assistant", content: message.content };
   }
-  return { instructions, messages: conversation };
 }
