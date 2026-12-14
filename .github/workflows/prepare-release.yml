@@ -32,7 +32,7 @@ jobs:
           ref: main
       - uses: voidzero-dev/setup-vp@v1.21.2
         with:
-          version: "1.5.1"
+          version: "1.10.0"
           node-version: "24"
           cache: false
       - run: vp install
