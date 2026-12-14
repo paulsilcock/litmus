@@ -1,11 +1,5 @@
-import type { GenerationFunction, Message } from "@litmus-ts/core/ai";
-import {
-  generateText,
-  type LanguageModel,
-  type ModelMessage,
-  Output,
-  stepCountIs,
-} from "ai";
+import type { GenerationFunction } from "@litmus-ts/core/ai";
+import { generateText, type LanguageModel, Output, stepCountIs } from "ai";
 import type { ZodType } from "zod";
 
 import { toVercelTools } from "#litmus-ai/vercel/to-vercel-tools.ts";
@@ -44,7 +38,7 @@ export function vercelGenerator<TOutput>(opts: {
         ? { prompt }
         : {
             instructions: prompt.instructions,
-            messages: prompt.messages.map(toModelMessage),
+            messages: [...prompt.messages],
           }),
       output: Output.object({ schema: opts.schema }),
       tools: tools ? toVercelTools(tools) : undefined,
@@ -53,15 +47,4 @@ export function vercelGenerator<TOutput>(opts: {
 
     return result.output;
   };
-}
-
-function toModelMessage(message: Message): ModelMessage {
-  // The arms are identical, but ModelMessage is a discriminated union —
-  // `{ role: message.role, ... }` doesn't distribute without narrowing.
-  switch (message.role) {
-    case "user":
-      return { role: "user", content: message.content };
-    case "assistant":
-      return { role: "assistant", content: message.content };
-  }
 }
