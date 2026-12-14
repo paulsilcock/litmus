@@ -6,7 +6,7 @@ catalog:
   "@hono/node-server": 2.1.11
   "@types/node": 26.6.12
   "@types/ws": 8.18.2
-  ai: 6.0.331
+  ai: 7.1.4
   bumpp: 12.3.0
   drizzle-kit: 0.31.11
   drizzle-orm: 0.45.4
