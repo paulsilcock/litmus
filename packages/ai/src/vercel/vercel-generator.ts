@@ -38,7 +38,10 @@ export function vercelGenerator<TOutput>(opts: {
         ? { prompt }
         : {
             instructions: prompt.instructions,
-            messages: [...prompt.messages],
+            messages: prompt.messages.map(({ role, content }) => ({
+              role,
+              content,
+            })),
           }),
       output: Output.object({ schema: opts.schema }),
       tools: tools ? toVercelTools(tools) : undefined,
