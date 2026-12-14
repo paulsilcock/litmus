@@ -1,18 +1,20 @@
 version: 2
 updates:
-  # npm packages, including the catalog in pnpm-workspace.yaml.
+  # One PR a month for all npm updates, majors included. Security updates
+  # still open at once, outside this schedule.
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 1
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-
+      npm:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 1
     groups:
       actions:
         patterns: ["*"]
