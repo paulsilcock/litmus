@@ -10,8 +10,8 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
       # Corepack installs the pnpm version in package.json `packageManager`.
@@ -22,11 +22,11 @@ jobs:
     # Playwright 1.59.1 cannot install Chromium on Ubuntu 26.04 (ubuntu-latest).
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Need history for vitest --changed to find the merge base
           fetch-depth: 0
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: voidzero-dev/setup-vp@v1.22.1
         with:
           version: "1.5.1"
           node-version: "24"
@@ -43,7 +43,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ hashFiles('.github/workflows/ci.yml') }}
@@ -82,8 +82,8 @@ jobs:
     env:
       BOOKSHOP_DRIVER: ${{ matrix.driver }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.22.1
         with:
           version: "1.5.1"
           node-version: "24"
