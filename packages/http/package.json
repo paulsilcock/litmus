@@ -40,7 +40,7 @@
     "@hono/zod-validator": "^0.7.6",
     "@litmus-ts/core": "workspace:*",
     "@opentelemetry/api": "^1.9.1",
-    "@opentelemetry/context-async-hooks": "^2.7.0",
+    "@opentelemetry/context-async-hooks": "^3.1.2",
     "@opentelemetry/core": "^3.1.2",
     "@opentelemetry/sdk-trace-base": "^2.7.0"
   },
