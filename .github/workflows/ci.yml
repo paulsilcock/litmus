@@ -51,11 +51,24 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: vp dlx playwright@${{ steps.playwright.outputs.version }} install --with-deps chromium
       - run: vp check
-      - name: Run changed tests (PR)
+      # A dependency update can break code that it does not touch, so a PR
+      # that changes a manifest, the lockfile or the catalog runs every test.
+      - name: Detect dependency changes (PR)
+        id: deps
         if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --name-only "$BASE_SHA" HEAD | grep -qE '(^|/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run changed tests (PR)
+        if: github.event_name == 'pull_request' && steps.deps.outputs.changed != 'true'
         run: vp test --changed ${{ github.event.pull_request.base.sha }} --tags-filter='!bookshop-acceptance' --passWithNoTests
-      - name: Run full test suite (push to main)
-        if: github.event_name == 'push'
+      - name: Run full test suite (push to main, or PR that changes dependencies)
+        if: github.event_name == 'push' || steps.deps.outputs.changed == 'true'
         run: vp test --tags-filter='!bookshop-acceptance'
       - run: vp run -r build
 
