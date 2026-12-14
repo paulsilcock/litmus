@@ -29,8 +29,9 @@ class SupportAgent extends Agent<{ userId: string; message: string }, string> {
   async run(input: { userId: string; message: string }): Promise<string> {
     const result = await generateText({
       model: this.model,
-      tools: toVercelTools(systemTools.pick("cancelOrder")),
-      toolsContext: { cancelOrder: { userId: input.userId } },
+      tools: toVercelTools(systemTools.pick("cancelOrder"), {
+        userId: input.userId,
+      }),
       stopWhen: stepCountIs(3),
       prompt: input.message,
     });

@@ -94,12 +94,11 @@ export interface Tool<TInput = unknown> {
 
 /**
  * A tool as a {@link Toolbox} holds it, for SDK adapters. `schema` is
- * what the LLM supplies. `trustedSchema` is what the application
- * supplies — the tool's trusted params, never shown to the LLM — and
- * is present only when the tool declares them.
+ * what the LLM supplies; `trustedParams` names the fields the
+ * application supplies instead, which `schema` leaves out.
  */
 export interface ToolboxEntry extends Tool {
-  trustedSchema?: ZodType<Record<string, unknown>>;
+  trustedParams?: readonly string[];
 }
 
 /**
@@ -189,8 +188,8 @@ export class ToolSelection<
 
   /**
    * Type-level only — never exists at runtime. Carries the picked tool
-   * names and the trusted values each one needs, so adapters can type
-   * what the application must supply.
+   * names and the trusted values each one needs, so adapters can require
+   * the application to supply them.
    */
   declare readonly types?: { names: TNames; trusted: TTrusted };
 
@@ -234,12 +233,11 @@ export class ToolSelection<
  *     trustedParams: ["userId"],
  *   });
  *
- * // Scope tools per agent
+ * // Scope tools per agent, and supply the trusted values per run
  * const disputeTools = systemTools.pick("getTransactions", "cancelOrder");
  * const { text } = await generateText({
  *   model,
- *   tools: toVercelTools(disputeTools),
- *   toolsContext: { cancelOrder: { userId: session.userId } },
+ *   tools: toVercelTools(disputeTools, { userId: session.userId }),
  *   prompt,
  * });
  * ```
@@ -268,8 +266,9 @@ export class Toolbox<
    * @param options.description - Tool description used by the LLM for tool selection.
    * @param options.trustedParams - Schema fields the LLM must never see
    *   or supply — e.g. the authenticated user id. The application
-   *   supplies their values per call (with the Vercel adapter, through
-   *   `toolsContext`). Requires a plain object schema.
+   *   supplies their values when it converts the picked tools for an
+   *   SDK (e.g. `toVercelTools(selection, { userId })`). Requires a
+   *   plain object schema.
    */
   tool<
     TName extends string,
@@ -318,7 +317,7 @@ function splitTrustedParams(
   name: string,
   schema: ZodType,
   trustedParams: readonly string[],
-): { schema: ZodType; trustedSchema?: ZodType<Record<string, unknown>> } {
+): { schema: ZodType; trustedParams?: readonly string[] } {
   if (trustedParams.length === 0) return { schema };
   if (!(schema instanceof z.ZodObject)) {
     throw new Error(
@@ -327,5 +326,5 @@ function splitTrustedParams(
   }
   const mask: Record<string, true> = {};
   for (const key of trustedParams) mask[key] = true;
-  return { schema: schema.omit(mask), trustedSchema: schema.pick(mask) };
+  return { schema: schema.omit(mask), trustedParams };
 }
