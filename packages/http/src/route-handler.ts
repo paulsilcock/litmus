@@ -1,8 +1,9 @@
 import { zValidator } from "@hono/zod-validator";
 import type { HandlerClass } from "@litmus-ts/core";
-import type { Context, Env } from "hono";
+import type { Context, Env, MiddlewareHandler, TypedResponse } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { JSONParsed } from "hono/utils/types";
 import { container } from "tsyringe";
 import type { ZodType } from "zod";
 
@@ -25,6 +26,79 @@ type HandlerContext<TEnv extends Env> = Context<
   string,
   { out: Record<string, Record<string, unknown>> }
 >;
+
+type ValidationErrorResponse = TypedResponse<
+  { errors: { field: string; message: string }[] },
+  422,
+  "json"
+>;
+
+// Explicit types keep the declaration build within TypeScript's limits: the
+// inferred types of `zValidator` over every validation target are too long to
+// write to a .d.ts file.
+type RouteValidator<TEnv extends Env> = MiddlewareHandler<
+  TEnv,
+  string,
+  {},
+  ValidationErrorResponse
+>;
+
+type Route<TEnv extends Env, TResponse> = readonly [
+  RouteValidator<TEnv>,
+  (c: HandlerContext<TEnv>) => Promise<TResponse>,
+];
+
+// A use case handler resolves to its result or an AsyncIterable of results.
+type JsonResponse<TResult> = Response &
+  TypedResponse<
+    JSONParsed<Awaited<TResult> | AsyncIterable<TResult>>,
+    ContentfulStatusCode,
+    "json"
+  >;
+
+/** The route adapters returned by {@link createRouteHandler}. */
+export interface RouteHandlers<TEnv extends Env> {
+  json<
+    TInput extends Record<string, unknown>,
+    TResult,
+    TSchema extends Record<string, unknown> = TInput,
+  >(
+    Handler: HandlerClass<TInput, TResult>,
+    schema: ZodType<TSchema>,
+    options?: JsonOptions & Partial<WithInput<TEnv, TSchema, TInput>>,
+  ): Route<TEnv, JsonResponse<TResult>>;
+  noContent<
+    TInput extends Record<string, unknown>,
+    TSchema extends Record<string, unknown> = TInput,
+  >(
+    Handler: HandlerClass<TInput, void>,
+    schema: ZodType<TSchema>,
+    options?: CommonOptions & Partial<WithInput<TEnv, TSchema, TInput>>,
+  ): Route<TEnv, Response & TypedResponse<null, 204, "body">>;
+  stream<
+    TInput extends Record<string, unknown>,
+    TChunk,
+    TSchema extends Record<string, unknown> = TInput,
+  >(
+    Handler: HandlerClass<TInput, TChunk>,
+    schema: ZodType<TSchema>,
+    options?: CommonOptions & Partial<WithInput<TEnv, TSchema, TInput>>,
+  ): Route<TEnv, Response>;
+  custom<
+    TInput extends Record<string, unknown>,
+    TResult,
+    TResponse extends Response,
+    TSchema extends Record<string, unknown> = TInput,
+  >(
+    Handler: HandlerClass<TInput, TResult>,
+    schema: ZodType<TSchema>,
+    respond: (
+      result: TResult | AsyncIterable<TResult>,
+      c: Context<TEnv>,
+    ) => TResponse | Promise<TResponse>,
+    options?: CommonOptions & Partial<WithInput<TEnv, TSchema, TInput>>,
+  ): Route<TEnv, TResponse>;
+}
 
 function validationHook(
   result: {
@@ -99,7 +173,9 @@ function resolveInput<TEnv extends Env, TSchema, TInput>(
  *   );
  * ```
  */
-export function createRouteHandler<TEnv extends Env = any>() {
+export function createRouteHandler<
+  TEnv extends Env = any,
+>(): RouteHandlers<TEnv> {
   /**
    * Adapts a value-returning use case to a JSON-responding route.
    * Invalid input → 422. POST defaults to 201, other verbs to 200.
@@ -113,9 +189,13 @@ export function createRouteHandler<TEnv extends Env = any>() {
     Handler: HandlerClass<TInput, TResult>,
     schema: ZodType<TSchema>,
     options: JsonOptions & Partial<WithInput<TEnv, TSchema, TInput>> = {},
-  ) {
+  ): Route<TEnv, JsonResponse<TResult>> {
     const target = options.target ?? "json";
-    const validator = zValidator(target, schema, validationHook);
+    const validator: RouteValidator<TEnv> = zValidator(
+      target,
+      schema,
+      validationHook,
+    );
     const handler = async (c: HandlerContext<TEnv>) => {
       const validated = c.req.valid(target);
       const input = resolveInput<TEnv, TSchema, TInput>(validated, c, options);
@@ -143,7 +223,11 @@ export function createRouteHandler<TEnv extends Env = any>() {
     options: CommonOptions & Partial<WithInput<TEnv, TSchema, TInput>> = {},
   ) {
     const target = options.target ?? "json";
-    const validator = zValidator(target, schema, validationHook);
+    const validator: RouteValidator<TEnv> = zValidator(
+      target,
+      schema,
+      validationHook,
+    );
     const handler = async (c: HandlerContext<TEnv>) => {
       const validated = c.req.valid(target);
       const input = resolveInput<TEnv, TSchema, TInput>(validated, c, options);
@@ -172,7 +256,11 @@ export function createRouteHandler<TEnv extends Env = any>() {
     options: CommonOptions & Partial<WithInput<TEnv, TSchema, TInput>> = {},
   ) {
     const target = options.target ?? "json";
-    const validator = zValidator(target, schema, validationHook);
+    const validator: RouteValidator<TEnv> = zValidator(
+      target,
+      schema,
+      validationHook,
+    );
     const handler = async (c: HandlerContext<TEnv>) => {
       const validated = c.req.valid(target);
       const input = resolveInput<TEnv, TSchema, TInput>(validated, c, options);
@@ -215,7 +303,11 @@ export function createRouteHandler<TEnv extends Env = any>() {
     options: CommonOptions & Partial<WithInput<TEnv, TSchema, TInput>> = {},
   ) {
     const target = options.target ?? "json";
-    const validator = zValidator(target, schema, validationHook);
+    const validator: RouteValidator<TEnv> = zValidator(
+      target,
+      schema,
+      validationHook,
+    );
     const handler = async (c: HandlerContext<TEnv>) => {
       const validated = c.req.valid(target);
       const input = resolveInput<TEnv, TSchema, TInput>(validated, c, options);
@@ -255,4 +347,4 @@ export function createRouteHandler<TEnv extends Env = any>() {
  *   .get("/orders/:id", ...routeHandler.json(GetOrder, GetOrderSchema, { target: "param" }));
  * ```
  */
-export const routeHandler = createRouteHandler();
+export const routeHandler: RouteHandlers<any> = createRouteHandler();

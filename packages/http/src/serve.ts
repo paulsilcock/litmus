@@ -9,6 +9,7 @@ import {
   SimpleSpanProcessor,
 } from "@opentelemetry/sdk-trace-base";
 import { type Context, Hono } from "hono";
+import { routePath } from "hono/route";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import { domainErrorHandler } from "#litmus-http/error-handler.ts";
@@ -52,7 +53,13 @@ export async function serve(
   const tracedApp = new Hono()
     .use(
       httpInstrumentationMiddleware({
-        spanNameFactory: options.tracing?.spanName,
+        // The middleware reads the route after the request is handled. From
+        // hono 5, routePath(c) there gives this middleware's path ("/*"), so
+        // ask for the last matched route.
+        getRoute: (c) => routePath(c, -1),
+        spanNameFactory:
+          options.tracing?.spanName ??
+          ((c) => `${c.req.method} ${routePath(c, -1)}`),
         captureRequestHeaders: options.tracing?.captureRequestHeaders,
         captureResponseHeaders: options.tracing?.captureResponseHeaders,
       }),

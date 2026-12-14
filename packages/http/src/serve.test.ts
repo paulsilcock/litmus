@@ -159,7 +159,7 @@ describe("serve tracing", () => {
     const server = await serve(app, {
       port: 0,
       tracing: {
-        spanName: (c) => `user.lookup ${routePath(c)}`,
+        spanName: (c) => `user.lookup ${routePath(c, -1)}`,
       },
     });
 
