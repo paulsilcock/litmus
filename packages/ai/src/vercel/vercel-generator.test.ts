@@ -63,11 +63,13 @@ describe("vercelGenerator", () => {
 
     const generate = vercelGenerator({ model, schema: outputSchema });
 
-    await generate([
-      { role: "system", content: "You are a support agent." },
-      { role: "assistant", content: "How can I help?" },
-      { role: "user", content: "My book arrived damaged" },
-    ]);
+    await generate({
+      instructions: "You are a support agent.",
+      messages: [
+        { role: "assistant", content: "How can I help?" },
+        { role: "user", content: "My book arrived damaged" },
+      ],
+    });
 
     expect(receivedRoles).toEqual(["system", "assistant", "user"]);
     expect(receivedPrompt).toContain("You are a support agent.");
