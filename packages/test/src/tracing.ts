@@ -1,13 +1,13 @@
 import { context, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import {
-  BasicTracerProvider,
+  TracerProvider,
   ConsoleSpanExporter,
   InMemorySpanExporter,
   type ReadableSpan,
   SimpleSpanProcessor,
   type SpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import { afterEach, beforeEach } from "vitest";
 
 /**
@@ -35,17 +35,19 @@ export function useInMemoryTracing(): {
   spans(): ReadableSpan[];
 } {
   let exporter: InMemorySpanExporter;
-  let provider: BasicTracerProvider;
+  let provider: TracerProvider;
 
   beforeEach(() => {
     trace.disable();
     context.disable();
     exporter = new InMemorySpanExporter();
-    const processors: SpanProcessor[] = [new SimpleSpanProcessor(exporter)];
+    const processors: SpanProcessor[] = [new SimpleSpanProcessor({ exporter })];
     if (process.env.OTEL_TRACES_EXPORTER === "console") {
-      processors.push(new SimpleSpanProcessor(new ConsoleSpanExporter()));
+      processors.push(
+        new SimpleSpanProcessor({ exporter: new ConsoleSpanExporter() }),
+      );
     }
-    provider = new BasicTracerProvider({ spanProcessors: processors });
+    provider = new TracerProvider({ spanProcessors: processors });
     trace.setGlobalTracerProvider(provider);
     context.setGlobalContextManager(
       new AsyncLocalStorageContextManager().enable(),
