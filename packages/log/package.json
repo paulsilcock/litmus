@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@litmus-ts/core": "workspace:*",
-    "pino": "^9.5.0"
+    "pino": "^10.4.0"
   },
   "devDependencies": {
     "@types/node": "catalog:",
