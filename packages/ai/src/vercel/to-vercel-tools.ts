@@ -7,6 +7,12 @@ import { tool, type Tool } from "ai";
  * compatible tools, suitable for passing to `generateText` or
  * `streamText`.
  *
+ * A tool's trusted params become its Vercel `contextSchema`: the LLM
+ * never sees them, the application supplies them through
+ * `toolsContext`, and they are merged into the handler input. For a
+ * {@link ToolSelection}, the types require `toolsContext` for every
+ * picked tool that has trusted params.
+ *
  * @example
  * ```typescript
  * import { toVercelTools } from "@litmus-ts/ai/vercel";
@@ -21,6 +27,17 @@ import { tool, type Tool } from "ai";
  * });
  * ```
  */
+export function toVercelTools<
+  TNames extends string,
+  TTrusted extends Record<string, Record<string, unknown>>,
+>(
+  systemTools: ToolSelection<TNames, TTrusted>,
+): {
+  [K in TNames]: Tool<any, any, K extends keyof TTrusted ? TTrusted[K] : any>;
+};
+export function toVercelTools(
+  systemTools: Record<string, SystemTool<any>>,
+): Record<string, Tool>;
 export function toVercelTools(
   systemTools: ToolSelection | Record<string, SystemTool<any>>,
 ): Record<string, Tool> {
@@ -31,10 +48,13 @@ export function toVercelTools(
 
   const tools: Record<string, Tool> = {};
   for (const [name, entry] of entries) {
-    tools[name] = tool({
+    tools[name] = tool<unknown, unknown, Record<string, unknown>>({
       description: entry.description,
       inputSchema: entry.schema,
-      execute: async (input) => entry.handler.handle(input),
+      contextSchema: entry.trustedSchema,
+      // Trusted values come last, so the LLM can never override them.
+      execute: async (input, { context }) =>
+        entry.handler.handle(Object.assign({}, input, context)),
     });
   }
   return tools;
