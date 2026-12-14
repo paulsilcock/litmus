@@ -2,23 +2,23 @@ packages:
   - packages/*
 
 catalog:
-  "@electric-sql/pglite": 0.4.2
-  "@hono/node-server": 2.1.8
+  "@electric-sql/pglite": 0.6.3
+  "@hono/node-server": 2.1.11
   "@types/node": 25.5.0
-  "@types/ws": 8.18.1
+  "@types/ws": 8.18.2
   ai: 6.0.331
   bumpp: 12.3.0
-  drizzle-kit: 0.31.10
-  drizzle-orm: 0.45.2
+  drizzle-kit: 0.31.11
+  drizzle-orm: 0.45.4
   hono: 4.13.18
-  playwright: 1.59.1
+  playwright: 1.66.0
   reflect-metadata: 0.2.2
   tsyringe: 4.10.0
   typescript: 7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@1.5.1
-  vite-plus: 1.5.1
-  vitest: 5.1.0
-  ws: 8.23.0
+  vite-plus: 1.10.0
+  vitest: 5.1.2
+  ws: 8.23.2
   zod: 4.6.7
 
 overrides:
