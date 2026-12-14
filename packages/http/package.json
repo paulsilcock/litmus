@@ -37,7 +37,7 @@
   },
   "dependencies": {
     "@hono/otel": "^1.4.1",
-    "@hono/zod-validator": "^0.7.6",
+    "@hono/zod-validator": "^0.9.1",
     "@litmus-ts/core": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.1.2",

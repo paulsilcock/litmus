@@ -36,6 +36,8 @@ export default defineConfig({
     rules: {
       "no-unsafe-type-assertion": "error",
       "no-relative-parent-imports": "error",
+      // `void x;` is used on purpose for compile-time type checks.
+      "no-meaningless-void-operator": "off",
     },
   },
   run: {
