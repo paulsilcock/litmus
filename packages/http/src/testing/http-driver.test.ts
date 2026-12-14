@@ -15,7 +15,7 @@ const app = new Hono()
     return c.json([{ id: "order_1" }]);
   })
   .post("/orders", async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, unknown>>();
     return c.json({ id: "order_2", ...body }, 201);
   })
   .post("/login", async (c) => {
@@ -23,11 +23,11 @@ const app = new Hono()
     return c.json({ username: body.username, authenticated: true });
   })
   .put("/orders/:id", async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, unknown>>();
     return c.json({ id: c.req.param("id"), ...body });
   })
   .patch("/orders/:id", async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, unknown>>();
     return c.json({ id: c.req.param("id"), ...body });
   })
   .delete("/orders/:id", (c) => {
