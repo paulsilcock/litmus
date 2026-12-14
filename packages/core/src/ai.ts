@@ -86,17 +86,20 @@ export abstract class Agent<TInput, TOutput = void> extends Traceable {
  */
 export interface Tool<TInput = unknown> {
   description: string;
-  /** The input the LLM supplies. */
   schema: ZodType<TInput>;
-  /**
-   * The input the application supplies — e.g. the authenticated user
-   * id. Never shown to the LLM; adapters merge it into the handler
-   * input. Present only when the tool declares trusted params.
-   */
-  trustedSchema?: ZodType<Record<string, unknown>>;
   handler: {
     handle(input: TInput): Promise<unknown> | AsyncIterable<unknown>;
   };
+}
+
+/**
+ * A tool as a {@link Toolbox} holds it, for SDK adapters. `schema` is
+ * what the LLM supplies. `trustedSchema` is what the application
+ * supplies — the tool's trusted params, never shown to the LLM — and
+ * is present only when the tool declares them.
+ */
+export interface ToolboxEntry extends Tool {
+  trustedSchema?: ZodType<Record<string, unknown>>;
 }
 
 /**
@@ -182,7 +185,7 @@ export class ToolSelection<
     never
   >,
 > {
-  readonly #entries: Map<string, Tool>;
+  readonly #entries: Map<string, ToolboxEntry>;
 
   /**
    * Type-level only — never exists at runtime. Carries the picked tool
@@ -191,11 +194,11 @@ export class ToolSelection<
    */
   declare readonly types?: { names: TNames; trusted: TTrusted };
 
-  constructor(entries: Map<string, Tool>) {
+  constructor(entries: Map<string, ToolboxEntry>) {
     this.#entries = entries;
   }
 
-  entries(): ReadonlyMap<string, Tool> {
+  entries(): ReadonlyMap<string, ToolboxEntry> {
     return this.#entries;
   }
 }
@@ -248,9 +251,9 @@ export class Toolbox<
     never
   >,
 > {
-  readonly #entries: Map<string, Tool>;
+  readonly #entries: Map<string, ToolboxEntry>;
 
-  constructor(entries?: Map<string, Tool>) {
+  constructor(entries?: Map<string, ToolboxEntry>) {
     this.#entries = entries ?? new Map();
   }
 
@@ -302,7 +305,7 @@ export class Toolbox<
   pick<TPicked extends TNames>(
     ...names: TPicked[]
   ): ToolSelection<TPicked, Pick<TTrusted, Extract<keyof TTrusted, TPicked>>> {
-    const newEntries = new Map<string, Tool>();
+    const newEntries = new Map<string, ToolboxEntry>();
     for (const name of names) {
       const entry = this.#entries.get(name);
       if (entry) newEntries.set(name, entry);

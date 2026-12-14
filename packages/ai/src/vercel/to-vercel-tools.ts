@@ -1,4 +1,8 @@
-import { type Tool as SystemTool, ToolSelection } from "@litmus-ts/core/ai";
+import {
+  type Tool as SystemTool,
+  type ToolboxEntry,
+  ToolSelection,
+} from "@litmus-ts/core/ai";
 import { tool, type Tool } from "ai";
 
 /**
@@ -41,10 +45,17 @@ export function toVercelTools(
 export function toVercelTools(
   systemTools: ToolSelection | Record<string, SystemTool<any>>,
 ): Record<string, Tool> {
-  const entries =
+  // Only a Toolbox can declare trusted params; plain tool records never
+  // carry a trusted schema.
+  const entries: Iterable<[string, ToolboxEntry]> =
     systemTools instanceof ToolSelection
       ? systemTools.entries()
-      : Object.entries(systemTools);
+      : Object.entries(systemTools).map(
+          ([name, { description, schema, handler }]) => [
+            name,
+            { description, schema, handler },
+          ],
+        );
 
   const tools: Record<string, Tool> = {};
   for (const [name, entry] of entries) {
