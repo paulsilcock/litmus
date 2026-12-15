@@ -164,9 +164,6 @@ importers:
       ulidx:
         specifier: ^2.4.1
         version: 2.4.1
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
     devDependencies:
       '@opentelemetry/context-async-hooks':
         specifier: ^3.1.2
@@ -183,6 +180,9 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   packages/db:
     dependencies:
@@ -309,9 +309,6 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: ^3.1.2
         version: 3.1.2(@opentelemetry/api@1.10.0)
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
     devDependencies:
       '@hono/node-server':
         specifier: 'catalog:'
@@ -343,6 +340,9 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   packages/test-acceptance:
     devDependencies:

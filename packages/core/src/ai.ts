@@ -1,5 +1,5 @@
 import { container } from "tsyringe";
-import type { ZodType } from "zod";
+import { z, type ZodType } from "zod";
 
 import { Traceable } from "#litmus/tracing.ts";
 import type { HandlerClass } from "#litmus/use-case/handlers.ts";
@@ -93,6 +93,15 @@ export interface Tool<TInput = unknown> {
 }
 
 /**
+ * A tool as a {@link Toolbox} holds it, for SDK adapters. `schema` is
+ * what the LLM supplies; `trustedParams` names the fields the
+ * application supplies instead, which `schema` leaves out.
+ */
+export interface ToolboxEntry extends Tool {
+  trustedParams?: readonly string[];
+}
+
+/**
  * A single message in a prompt: role plus text. The common
  * denominator across AI frameworks, so contracts built on it don't
  * inherit any one framework's richer message type.
@@ -168,14 +177,27 @@ export interface VoiceSession extends AsyncDisposable {
  * an agent has access to. Pass to an SDK adapter (e.g.
  * `toVercelTools`) to convert to the vendor-specific format.
  */
-export class ToolSelection {
-  readonly #entries: Map<string, Tool>;
+export class ToolSelection<
+  TNames extends string = string,
+  TTrusted extends Record<string, Record<string, unknown>> = Record<
+    never,
+    never
+  >,
+> {
+  readonly #entries: Map<string, ToolboxEntry>;
 
-  constructor(entries: Map<string, Tool>) {
+  /**
+   * Type-level only — never exists at runtime. Carries the picked tool
+   * names and the trusted values each one needs, so adapters can require
+   * the application to supply them.
+   */
+  declare readonly types?: { names: TNames; trusted: TTrusted };
+
+  constructor(entries: Map<string, ToolboxEntry>) {
     this.#entries = entries;
   }
 
-  entries(): ReadonlyMap<string, Tool> {
+  entries(): ReadonlyMap<string, ToolboxEntry> {
     return this.#entries;
   }
 }
@@ -201,17 +223,35 @@ export class ToolSelection {
  *     transaction_id: z.string().describe("The ID of the transaction to refund"),
  *   }).transform(({ transaction_id }) => ({ transactionId: transaction_id })), {
  *     description: "Initiate a refund for a transaction",
+ *   })
+ *   .tool("cancelOrder", CancelOrder, z.object({
+ *     orderId: z.string(),
+ *     userId: z.string(),
+ *   }), {
+ *     description: "Cancel an order",
+ *     // Never shown to the LLM; the application supplies it per call.
+ *     trustedParams: ["userId"],
  *   });
  *
- * // Scope tools per agent
- * const disputeTools = systemTools.pick("getTransactions", "initiateRefund");
- * const vercelTools = toVercelTools(disputeTools);
+ * // Scope tools per agent, and supply the trusted values per run
+ * const disputeTools = systemTools.pick("getTransactions", "cancelOrder");
+ * const { text } = await generateText({
+ *   model,
+ *   tools: toVercelTools(disputeTools, { userId: session.userId }),
+ *   prompt,
+ * });
  * ```
  */
-export class Toolbox<TNames extends string = never> {
-  readonly #entries: Map<string, Tool>;
+export class Toolbox<
+  TNames extends string = never,
+  TTrusted extends Record<string, Record<string, unknown>> = Record<
+    never,
+    never
+  >,
+> {
+  readonly #entries: Map<string, ToolboxEntry>;
 
-  constructor(entries?: Map<string, Tool>) {
+  constructor(entries?: Map<string, ToolboxEntry>) {
     this.#entries = entries ?? new Map();
   }
 
@@ -224,17 +264,32 @@ export class Toolbox<TNames extends string = never> {
    *   help the LLM generate correct arguments. Use `.transform()` to map
    *   LLM-friendly field names to the handler's expected input shape.
    * @param options.description - Tool description used by the LLM for tool selection.
+   * @param options.trustedParams - Schema fields the LLM must never see
+   *   or supply — e.g. the authenticated user id. The application
+   *   supplies their values when it converts the picked tools for an
+   *   SDK (e.g. `toVercelTools(selection, { userId })`). Requires a
+   *   plain object schema.
    */
-  tool<TName extends string, TInput extends Record<string, unknown>, TOutput>(
+  tool<
+    TName extends string,
+    TInput extends Record<string, unknown>,
+    TOutput,
+    TKeys extends keyof TInput & string = never,
+  >(
     name: TName,
     Handler: HandlerClass<TInput, TOutput>,
     schema: ZodType<TInput>,
-    options: { description: string },
-  ): Toolbox<TNames | TName> {
+    options: { description: string; trustedParams?: readonly TKeys[] },
+  ): Toolbox<
+    TNames | TName,
+    [TKeys] extends [never]
+      ? TTrusted
+      : TTrusted & { [K in TName]: Pick<TInput, TKeys> }
+  > {
     const newEntries = new Map(this.#entries);
     newEntries.set(name, {
       description: options.description,
-      schema,
+      ...splitTrustedParams(name, schema, options.trustedParams ?? []),
       handler: container.resolve(Handler) as Tool["handler"],
     });
     return new Toolbox(newEntries);
@@ -246,12 +301,30 @@ export class Toolbox<TNames extends string = never> {
    *
    * Only accepts names that have been registered via {@link tool}.
    */
-  pick(...names: TNames[]): ToolSelection {
-    const newEntries = new Map<string, Tool>();
+  pick<TPicked extends TNames>(
+    ...names: TPicked[]
+  ): ToolSelection<TPicked, Pick<TTrusted, Extract<keyof TTrusted, TPicked>>> {
+    const newEntries = new Map<string, ToolboxEntry>();
     for (const name of names) {
       const entry = this.#entries.get(name);
       if (entry) newEntries.set(name, entry);
     }
     return new ToolSelection(newEntries);
   }
+}
+
+function splitTrustedParams(
+  name: string,
+  schema: ZodType,
+  trustedParams: readonly string[],
+): { schema: ZodType; trustedParams?: readonly string[] } {
+  if (trustedParams.length === 0) return { schema };
+  if (!(schema instanceof z.ZodObject)) {
+    throw new Error(
+      `tool "${name}": trusted params need a plain object schema, or they cannot be hidden from the LLM`,
+    );
+  }
+  const mask: Record<string, true> = {};
+  for (const key of trustedParams) mask[key] = true;
+  return { schema: schema.omit(mask), trustedParams };
 }

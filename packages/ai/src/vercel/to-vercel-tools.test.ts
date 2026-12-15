@@ -1,4 +1,5 @@
 import { Toolbox } from "@litmus-ts/core/ai";
+import { generateText, type LanguageModel } from "ai";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
@@ -11,6 +12,42 @@ class GetBalance {
     return { balance: 100 };
   }
 }
+
+class CancelOrder {
+  async handle(_input: { orderId: string; userId: string }) {
+    return { cancelled: true };
+  }
+}
+
+// Type-level regression: the application supplies every trusted param
+// through toVercelTools, and only there. If the types stop enforcing it,
+// the expected errors below disappear and the type check fails. Never
+// called — it exists only to be type-checked.
+async function trustedValuesHaveOneEntryPoint(model: LanguageModel) {
+  const selection = new Toolbox()
+    .tool(
+      "cancelOrder",
+      CancelOrder,
+      z.object({ orderId: z.string(), userId: z.string() }),
+      { description: "Cancel an order", trustedParams: ["userId"] },
+    )
+    .pick("cancelOrder");
+
+  // @ts-expect-error — the trusted values are missing
+  toVercelTools(selection);
+
+  // @ts-expect-error — accountId is not the trusted param
+  toVercelTools(selection, { accountId: "user_123" });
+
+  await generateText({
+    model,
+    tools: toVercelTools(selection, { userId: "user_123" }),
+    // @ts-expect-error — Vercel's toolsContext is not an entry point
+    toolsContext: { cancelOrder: { userId: "user_123" } },
+    prompt: "Cancel order 456",
+  });
+}
+void trustedValuesHaveOneEntryPoint;
 
 describe("toVercelTools", () => {
   it("converts a tool selection to vercel-compatible tools", () => {

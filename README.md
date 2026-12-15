@@ -251,7 +251,13 @@ export class SupportAgent extends Agent<
         // System tools — use cases. Side effects (notifications,
         // follow-up workflows) fire from domain event handlers, not
         // from the agent.
-        ...toVercelTools(supportTools),
+        ...toVercelTools(
+          supportTools.pick(
+            "getCustomerOrders",
+            "getOrderDetails",
+            "issueRefund",
+          ),
+        ),
         // Internal tool — pure agent utility, no system interaction.
         calculator: tool({
           description: "Evaluate an arithmetic expression like '49.99 * 0.5'.",
