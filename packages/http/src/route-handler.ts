@@ -13,8 +13,10 @@ interface CommonOptions {
   target?: ValidationTarget;
 }
 
-interface JsonOptions extends CommonOptions {
-  status?: ContentfulStatusCode;
+interface JsonOptions<
+  TStatus extends ContentfulStatusCode,
+> extends CommonOptions {
+  status?: TStatus;
 }
 
 interface WithInput<TEnv extends Env, TSchema, TInput> {
@@ -48,13 +50,15 @@ type Route<TEnv extends Env, TResponse> = readonly [
   (c: HandlerContext<TEnv>) => Promise<TResponse>,
 ];
 
-// A use case handler resolves to its result or an AsyncIterable of results.
-type JsonResponse<TResult> = Response &
-  TypedResponse<
-    JSONParsed<Awaited<TResult> | AsyncIterable<TResult>>,
-    ContentfulStatusCode,
-    "json"
-  >;
+// A JSON route needs a use case that resolves to one result. A use case
+// that streams an AsyncIterable belongs on a `stream` route.
+type ResolvingHandlerClass<TInput, TResult> = new (...args: any[]) => {
+  handle(input: TInput): Promise<TResult>;
+};
+
+// The status is `options.status` when given, else 200 or 201 by verb.
+type JsonResponse<TResult, TStatus extends ContentfulStatusCode> = Response &
+  TypedResponse<JSONParsed<Awaited<TResult>>, TStatus | 200 | 201, "json">;
 
 /** The route adapters returned by {@link createRouteHandler}. */
 export interface RouteHandlers<TEnv extends Env> {
@@ -62,11 +66,12 @@ export interface RouteHandlers<TEnv extends Env> {
     TInput extends Record<string, unknown>,
     TResult,
     TSchema extends Record<string, unknown> = TInput,
+    TStatus extends ContentfulStatusCode = never,
   >(
-    Handler: HandlerClass<TInput, TResult>,
+    Handler: ResolvingHandlerClass<TInput, TResult>,
     schema: ZodType<TSchema>,
-    options?: JsonOptions & Partial<WithInput<TEnv, TSchema, TInput>>,
-  ): Route<TEnv, JsonResponse<TResult>>;
+    options?: JsonOptions<TStatus> & Partial<WithInput<TEnv, TSchema, TInput>>,
+  ): Route<TEnv, JsonResponse<TResult, TStatus>>;
   noContent<
     TInput extends Record<string, unknown>,
     TSchema extends Record<string, unknown> = TInput,
@@ -185,11 +190,13 @@ export function createRouteHandler<
     TInput extends Record<string, unknown>,
     TResult,
     TSchema extends Record<string, unknown> = TInput,
+    TStatus extends ContentfulStatusCode = never,
   >(
-    Handler: HandlerClass<TInput, TResult>,
+    Handler: ResolvingHandlerClass<TInput, TResult>,
     schema: ZodType<TSchema>,
-    options: JsonOptions & Partial<WithInput<TEnv, TSchema, TInput>> = {},
-  ): Route<TEnv, JsonResponse<TResult>> {
+    options: JsonOptions<TStatus> &
+      Partial<WithInput<TEnv, TSchema, TInput>> = {},
+  ): Route<TEnv, JsonResponse<TResult, TStatus>> {
     const target = options.target ?? "json";
     const validator: RouteValidator<TEnv> = zValidator(
       target,

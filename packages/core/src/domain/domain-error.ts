@@ -7,15 +7,16 @@
  * the failure to the appropriate response. The human-readable
  * `message` is for developers and logs; the `code` is the contract.
  *
- * `@litmus-ts/http`'s `serve()` accepts a map from error class names to
- * HTTP status codes and produces structured `{ code, message }` responses
- * automatically.
+ * Give the code as the type argument too (`DomainError<"ORDER_NOT_FOUND">`),
+ * so typed clients know the exact code. `@litmus-ts/http`'s
+ * `withDomainErrors()` maps error classes to HTTP statuses and responds
+ * with `{ code, message }`.
  *
  * @example
  * ```typescript
  * import { DomainError } from "@litmus-ts/core";
  *
- * class InsufficientFunds extends DomainError {
+ * class InsufficientFunds extends DomainError<"INSUFFICIENT_FUNDS"> {
  *   constructor(accountId: string, requested: number, available: number) {
  *     super(
  *       "INSUFFICIENT_FUNDS",
@@ -24,16 +25,16 @@
  *   }
  * }
  *
- * class OrderNotFound extends DomainError {
+ * class OrderNotFound extends DomainError<"ORDER_NOT_FOUND"> {
  *   constructor(orderId: string) {
  *     super("ORDER_NOT_FOUND", `Order ${orderId} not found`);
  *   }
  * }
  * ```
  */
-export abstract class DomainError extends Error {
+export abstract class DomainError<Code extends string = string> extends Error {
   constructor(
-    readonly code: string,
+    readonly code: Code,
     message: string,
   ) {
     super(message);

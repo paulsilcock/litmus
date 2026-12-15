@@ -1,3 +1,4 @@
+export { withDomainErrors } from "#litmus-http/domain-errors.ts";
 export {
   createRouteHandler,
   routeHandler,

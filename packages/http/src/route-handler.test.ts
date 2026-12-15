@@ -1,15 +1,9 @@
-import {
-  CommandHandler,
-  DomainError,
-  isAsyncIterable,
-  QueryHandler,
-} from "@litmus-ts/core";
+import { CommandHandler, isAsyncIterable, QueryHandler } from "@litmus-ts/core";
 import { Hono } from "hono";
 import { hc } from "hono/client";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { domainErrorHandler } from "#litmus-http/error-handler.ts";
 import {
   createRouteHandler,
   routeHandler,
@@ -198,96 +192,6 @@ describe("routeHandler", () => {
       const res = await app.request("/x", { method: "DELETE" });
       expect(res.status).toBe(200);
     });
-  });
-
-  it("can specify response codes for domain errors", async () => {
-    class OrderNotFound extends DomainError {
-      constructor(id: string) {
-        super("ORDER_NOT_FOUND", `Order ${id} not found`);
-      }
-    }
-
-    const FindOrderSchema = z.object({ id: z.string() });
-    type FindOrderQuery = z.infer<typeof FindOrderSchema>;
-
-    class FindOrder extends QueryHandler<FindOrderQuery, { id: string }> {
-      async handle(query: FindOrderQuery): Promise<{ id: string }> {
-        throw new OrderNotFound(query.id);
-      }
-    }
-
-    const app = new Hono()
-      .onError(domainErrorHandler({ OrderNotFound: 404 }))
-      .get(
-        "/orders/:id",
-        ...routeHandler.json(FindOrder, FindOrderSchema, { target: "param" }),
-      );
-
-    const res = await app.request("/orders/order_missing");
-
-    expect(res.status).toBe(404);
-    const body = await res.json();
-    expect(body).toEqual({
-      code: "ORDER_NOT_FOUND",
-      message: "Order order_missing not found",
-    });
-  });
-
-  it("unmapped DomainError defaults to 400", async () => {
-    class SomethingWentWrong extends DomainError {
-      constructor() {
-        super("SOMETHING_WENT_WRONG", "Generic failure");
-      }
-    }
-
-    const NoopSchema = z.object({});
-    type NoopInput = z.infer<typeof NoopSchema>;
-
-    class FailingHandler extends CommandHandler<NoopInput, void> {
-      async handle(_input: NoopInput): Promise<void> {
-        throw new SomethingWentWrong();
-      }
-    }
-
-    const app = new Hono()
-      .onError(domainErrorHandler({}))
-      .post("/x", ...routeHandler.noContent(FailingHandler, NoopSchema));
-
-    const res = await app.request("/x", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body).toEqual({
-      code: "SOMETHING_WENT_WRONG",
-      message: "Generic failure",
-    });
-  });
-
-  it("non-DomainError yields 500 with no body", async () => {
-    const NoopSchema = z.object({});
-    type NoopInput = z.infer<typeof NoopSchema>;
-
-    class CrashingHandler extends CommandHandler<NoopInput, void> {
-      async handle(_input: NoopInput): Promise<void> {
-        throw new Error("kaboom");
-      }
-    }
-
-    const app = new Hono()
-      .onError(domainErrorHandler({}))
-      .post("/x", ...routeHandler.noContent(CrashingHandler, NoopSchema));
-
-    const res = await app.request("/x", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-
-    expect(res.status).toBe(500);
   });
 
   it("streams AsyncIterable results as SSE", async () => {

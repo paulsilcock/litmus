@@ -10,9 +10,8 @@ import {
 } from "@opentelemetry/sdk-trace";
 import { type Context, Hono } from "hono";
 import { routePath } from "hono/route";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
 
-import { domainErrorHandler } from "#litmus-http/error-handler.ts";
+import { domainErrorHandler } from "#litmus-http/domain-errors.ts";
 
 propagation.setGlobalPropagator(new W3CTraceContextPropagator());
 
@@ -37,7 +36,6 @@ interface TracingOptions {
 
 interface ServeOptions {
   port?: number;
-  errors?: Record<string, ContentfulStatusCode>;
   onBeforeStart?: () => Promise<void> | void;
   onBeforeStop?: () => Promise<void> | void;
   tracing?: TracingOptions;
@@ -67,7 +65,8 @@ export async function serve(
       }),
     )
     .route("/", app);
-  tracedApp.onError(domainErrorHandler(options.errors ?? {}));
+  // Fallback for apps without `withDomainErrors`: every domain error is 400.
+  tracedApp.onError(domainErrorHandler([]));
   tracedApp.notFound((c) =>
     c.json({ code: "ROUTE_NOT_FOUND", message: "Route not found" }, 404),
   );

@@ -6,11 +6,12 @@ import { routePath } from "hono/route";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { withDomainErrors } from "#litmus-http/domain-errors.ts";
 import { routeHandler } from "#litmus-http/route-handler.ts";
 import { serve } from "#litmus-http/serve.ts";
 
 describe("serve", () => {
-  it("a DomainError thrown by a handler maps to the configured HTTP status", async () => {
+  it("a served app keeps the statuses it maps its domain errors to", async () => {
     class OrderNotFound extends DomainError {
       constructor() {
         super("ORDER_NOT_FOUND", "Order not found");
@@ -26,15 +27,15 @@ describe("serve", () => {
       }
     }
 
-    const app = new Hono().post(
-      "/orders/find",
-      ...routeHandler.noContent(FindOrder, FindOrderSchema),
+    const app = withDomainErrors(
+      new Hono().post(
+        "/orders/find",
+        ...routeHandler.noContent(FindOrder, FindOrderSchema),
+      ),
+      [[OrderNotFound, 404]],
     );
 
-    const server = await serve(app, {
-      port: 0,
-      errors: { OrderNotFound: 404 },
-    });
+    const server = await serve(app, { port: 0 });
 
     try {
       const res = await fetch(`http://localhost:${server.port}/orders/find`, {
@@ -294,15 +295,15 @@ describe("serve tracing", () => {
       }
     }
 
-    const app = new Hono().post(
-      "/orders/find",
-      ...routeHandler.noContent(FindOrder, z.object({})),
+    const app = withDomainErrors(
+      new Hono().post(
+        "/orders/find",
+        ...routeHandler.noContent(FindOrder, z.object({})),
+      ),
+      [[OrderNotFound, 404]],
     );
 
-    const server = await serve(app, {
-      port: 0,
-      errors: { OrderNotFound: 404 },
-    });
+    const server = await serve(app, { port: 0 });
 
     try {
       const res = await fetch(`http://localhost:${server.port}/orders/find`, {

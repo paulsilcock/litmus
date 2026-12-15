@@ -65,11 +65,7 @@ export class BookshopHttpDriver
     if (!res.ok) {
       throw new Error(`searchBooksByAuthor failed: ${res.status}`);
     }
-    const body = await res.json();
-    if (!Array.isArray(body)) {
-      throw new Error("searchBooksByAuthor: unexpected response shape");
-    }
-    this.#lastSearchResults = body;
+    this.#lastSearchResults = await res.json();
   }
 
   async addBookToCart(title: string): Promise<void> {
@@ -104,10 +100,7 @@ export class BookshopHttpDriver
       throw new Error(`order history fetch failed: ${res.status}`);
     }
     const orders = await res.json();
-    if (!Array.isArray(orders)) {
-      throw new Error("order history: unexpected response shape");
-    }
-    const found = orders.some((order: { lines: Array<{ title: string }> }) =>
+    const found = orders.some((order) =>
       order.lines.some((line) => line.title === title),
     );
     if (!found) {

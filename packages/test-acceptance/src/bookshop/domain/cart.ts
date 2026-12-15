@@ -10,13 +10,13 @@ import type { CustomerId } from "./customer.ts";
 
 export type CartId = PrefixedUlid<"cart">;
 
-export class EmptyCartCheckout extends DomainError {
+export class EmptyCartCheckout extends DomainError<"EMPTY_CART_CHECKOUT"> {
   constructor(cartId: CartId) {
     super("EMPTY_CART_CHECKOUT", `Cannot check out empty cart ${cartId}`);
   }
 }
 
-export class NoOpenCart extends DomainError {
+export class NoOpenCart extends DomainError<"NO_OPEN_CART"> {
   constructor(customerId: CustomerId) {
     super("NO_OPEN_CART", `Customer ${customerId} has no open cart`);
   }

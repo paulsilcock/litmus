@@ -7,7 +7,7 @@ import type { PrefixedUlid } from "@litmus-ts/core/id";
 
 export type CustomerId = PrefixedUlid<"customer">;
 
-export class CustomerNotFound extends DomainError {
+export class CustomerNotFound extends DomainError<"CUSTOMER_NOT_FOUND"> {
   constructor(identifier: { email: string } | { id: CustomerId }) {
     const message =
       "email" in identifier

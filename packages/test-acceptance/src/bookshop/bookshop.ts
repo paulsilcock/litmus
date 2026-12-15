@@ -72,15 +72,7 @@ export async function bootstrapBookshop(): Promise<RunningBookshop> {
   ]);
 
   const app = createBookshopApp();
-  const server = await serve(app, {
-    port: 0,
-    errors: {
-      CustomerNotFound: 404,
-      BookNotFound: 404,
-      NoOpenCart: 400,
-      EmptyCartCheckout: 400,
-    },
-  });
+  const server = await serve(app, { port: 0 });
 
   const cli = createBookshopCli();
   const cliSocketPath = join(
