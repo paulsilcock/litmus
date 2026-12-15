@@ -9,7 +9,7 @@
  *
  * Give the code as the type argument too (`DomainError<"ORDER_NOT_FOUND">`),
  * so typed clients know the exact code. `@litmus-ts/http`'s
- * `withDomainErrors()` maps error classes to HTTP statuses and responds
+ * `domainErrorHandler()` maps error classes to HTTP statuses and responds
  * with `{ code, message }`.
  *
  * @example

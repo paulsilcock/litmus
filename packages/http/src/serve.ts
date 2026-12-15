@@ -65,7 +65,8 @@ export async function serve(
       }),
     )
     .route("/", app);
-  // Fallback for apps without `withDomainErrors`: every domain error is 400.
+  // Fallback for apps without their own `domainErrorHandler`: every domain
+  // error is 400.
   tracedApp.onError(domainErrorHandler([]));
   tracedApp.notFound((c) =>
     c.json({ code: "ROUTE_NOT_FOUND", message: "Route not found" }, 404),

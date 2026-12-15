@@ -1,10 +1,13 @@
 import { CommandHandler, DomainError, QueryHandler } from "@litmus-ts/core";
 import { Hono } from "hono";
-import { hc } from "hono/client";
+import { type ApplyGlobalResponse, hc } from "hono/client";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { withDomainErrors } from "#litmus-http/domain-errors.ts";
+import {
+  domainErrorHandler,
+  type DomainErrorResponses,
+} from "#litmus-http/domain-errors.ts";
 import { routeHandler } from "#litmus-http/route-handler.ts";
 
 class OrderShipped extends DomainError<"ORDER_SHIPPED"> {
@@ -26,18 +29,24 @@ class GetOrder extends QueryHandler<
   }
 }
 
+const errors = [[OrderShipped, 409]] as const;
+
 function createApp() {
-  return withDomainErrors(
-    new Hono().get(
+  return new Hono()
+    .get(
       "/orders/:id",
       ...routeHandler.json(GetOrder, GetOrderSchema, { target: "param" }),
-    ),
-    [[OrderShipped, 409]],
-  );
+    )
+    .onError(domainErrorHandler(errors));
 }
 
+type WithErrors<App> = ApplyGlobalResponse<
+  App,
+  DomainErrorResponses<typeof errors>
+>;
+
 function clientFor<App extends Hono<any, any, any>>(app: App) {
-  return hc<App>("http://localhost", {
+  return hc<WithErrors<App>>("http://localhost", {
     fetch: (input: string | URL | Request, init?: RequestInit) =>
       app.request(input, init),
   });
@@ -81,10 +90,9 @@ describe("domain errors in the Hono client", () => {
         throw new SomethingWentWrong();
       }
     }
-    const app = withDomainErrors(
-      new Hono().post("/x", ...routeHandler.noContent(Failing, z.object({}))),
-      [[OrderShipped, 409]],
-    );
+    const app = new Hono()
+      .post("/x", ...routeHandler.noContent(Failing, z.object({})))
+      .onError(domainErrorHandler(errors));
 
     const res = await clientFor(app).x.$post({ json: {} });
 
@@ -101,10 +109,9 @@ describe("domain errors in the Hono client", () => {
         throw new Error("kaboom");
       }
     }
-    const app = withDomainErrors(
-      new Hono().post("/x", ...routeHandler.noContent(Crashing, z.object({}))),
-      [[OrderShipped, 409]],
-    );
+    const app = new Hono()
+      .post("/x", ...routeHandler.noContent(Crashing, z.object({})))
+      .onError(domainErrorHandler(errors));
 
     const res = await app.request("/x", {
       method: "POST",
@@ -118,8 +125,8 @@ describe("domain errors in the Hono client", () => {
 
   it("only domain errors can be mapped, and only to 4xx statuses", () => {
     // @ts-expect-error a success status cannot be mapped
-    void (() => withDomainErrors(new Hono(), [[OrderShipped, 200]]));
+    void (() => domainErrorHandler([[OrderShipped, 200]]));
     // @ts-expect-error a plain Error is not a domain error
-    void (() => withDomainErrors(new Hono(), [[Error, 400]]));
+    void (() => domainErrorHandler([[Error, 400]]));
   });
 });

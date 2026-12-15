@@ -1,4 +1,8 @@
-export { withDomainErrors } from "#litmus-http/domain-errors.ts";
+export {
+  domainErrorHandler,
+  type DomainErrorMapping,
+  type DomainErrorResponses,
+} from "#litmus-http/domain-errors.ts";
 export {
   createRouteHandler,
   routeHandler,
