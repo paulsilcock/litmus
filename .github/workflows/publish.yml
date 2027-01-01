@@ -67,7 +67,7 @@ jobs:
             echo "::error::Tag v$VERSION already exists."
             exit 1
           fi
-      - uses: voidzero-dev/setup-vp@v1.22.1
+      - uses: voidzero-dev/setup-vp@v1.23.3
         with:
           version: "1.10.0"
           node-version: "24"
